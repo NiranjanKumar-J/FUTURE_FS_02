@@ -5,6 +5,7 @@ import { CartContext } from '../context/CartContext';
 
 const Home = () => {
   const [products, setProducts] = useState([]);
+  const [catalogStatus, setCatalogStatus] = useState("loading");
   const [searchTerm, setSearchTerm] = useState("");
   const { addToCart } = useContext(CartContext);
 
@@ -14,9 +15,14 @@ const Home = () => {
   ];
 
   useEffect(() => {
-    axios.get('https://future-fs-02-pi-bice.vercel.app/api/products')
-      .then((res) => setProducts(res.data))
-      .catch((err) => console.error("Error fetching data:", err));
+    const api = process.env.REACT_APP_API_BASE_URL || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5000');
+    axios.get(api + '/api/products', { timeout: 15000 })
+      .then((res) => {
+        if (!Array.isArray(res.data)) throw new Error('Invalid catalog response');
+        setProducts(res.data);
+        setCatalogStatus('ready');
+      })
+      .catch(() => setCatalogStatus('error'));
   }, []);
 
   return (
@@ -110,6 +116,11 @@ const Home = () => {
             </span>
           </div>
         </div>
+
+        {catalogStatus === 'loading' && <p role="status" className="text-center text-gray-300 mb-12">Loading products…</p>}
+        {catalogStatus === 'error' && <p role="alert" className="text-center text-amber-300 mb-12">Products are temporarily unavailable. Please refresh and try again.</p>}
+        {catalogStatus === 'ready' && products.length === 0 && <p className="text-center text-gray-300 mb-12">No products are available yet.</p>}
+        {catalogStatus === 'ready' && products.length > 0 && !products.some(item => item.name.toLowerCase().includes(searchTerm.toLowerCase())) && <p className="text-center text-gray-300 mb-12">No products match your search.</p>}
 
         {/* 🛍️ PRODUCT CATEGORIES */}
         {categories.map((category) => {
